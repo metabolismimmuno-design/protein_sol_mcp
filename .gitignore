@@ -17,3 +17,9 @@ tests/
 .gemini/
 repo/
 jobs/
+.DS_Store
+scripts/protein-sol/*.fasta
+scripts/protein-sol/*.fasta_ORIGINAL
+scripts/protein-sol/*.csv
+scripts/protein-sol/*.log
+scripts/protein-sol/*.txt
