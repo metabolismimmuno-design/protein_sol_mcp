@@ -4,6 +4,7 @@ Protein solubility prediction tool using protein-sol pipeline.
 
 import csv
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -31,6 +32,11 @@ async def protein_sol_solubility_predict(
     the University of Manchester. Analyzes amino acid sequences to predict
     solubility metrics including percent-soluble, scaled-soluble, population-soluble,
     and isoelectric point (pI).
+
+    Note: The Hebditch algorithm was trained on mixed cytosolic proteins. For VHH
+    nanobodies (single-domain secreted proteins), scores may be systematically
+    lower than actual expression solubility — use results as a relative ranking
+    within a candidate set rather than as absolute solubility thresholds.
 
     Args:
         sequence: Protein sequence string (amino acids). If provided, a temporary
@@ -181,8 +187,9 @@ async def protein_sol_solubility_predict(
                 "error": f"Input FASTA file not found: {input_fasta}"
             }
 
-        # Build command
-        cmd = ["python3", str(script_path), input_fasta]
+        # Build command — use sys.executable to ensure the same venv Python
+        # (system python3 may lack required packages such as pandas)
+        cmd = [sys.executable, str(script_path), input_fasta]
         if quiet:
             cmd.append("--quiet")
 
@@ -287,9 +294,21 @@ async def protein_sol_solubility_predict(
         }
 
     finally:
-        # Clean up temporary FASTA file
+        # Clean up temporary FASTA file and its pipeline output files
         if temp_fasta is not None:
+            tmp_path = Path(temp_fasta.name)
             try:
-                Path(temp_fasta.name).unlink()
+                tmp_path.unlink()
             except Exception:
                 pass
+            # Also remove output files written alongside the temp FASTA
+            for suffix in (
+                "-protein_sol.csv",
+                "-protein_sol_prediction.txt",
+                "-protein_sol_composition.txt",
+                "-protein_sol.log",
+            ):
+                try:
+                    (tmp_path.parent / (tmp_path.name + suffix)).unlink()
+                except Exception:
+                    pass
